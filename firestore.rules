@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email is string;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function reviewerDoc() {
+      return /databases/$(database)/documents/reviewers/$(email());
+    }
+    function isActiveReviewer() {
+      return signedIn() && exists(reviewerDoc()) && get(reviewerDoc()).data.status == 'active';
+    }
+    function isAdmin() {
+      return isActiveReviewer() && get(reviewerDoc()).data.role == 'admin';
+    }
+    function bootstrapAdmin() {
+      return signedIn()
+        && email() == 'shanga.singa@gmail.com'
+        && !exists(reviewerDoc());
+    }
+    function shortText(value, max) {
+      return value is string && value.size() <= max;
+    }
+    function answer(map, key) {
+      return map.get(key, '') is string && map.get(key, '').size() <= 4000;
+    }
+    function allAnswers(map) {
+      return map is map
+        && map.keys().hasOnly([
+          'home-order', 'home-dates', 'workers-fields', 'workers-pay', 'workers-same',
+          'exits-pay', 'exits-hold', 'perf-who', 'perf-how', 'comp-grades', 'comp-raises',
+          'chart-lines', 'letters-kinds', 'letters-casual', 'appr-steps',
+          'shifts-fill', 'shifts-cover', 'shifts-load', 'shifts-pay',
+          'leave-casual', 'leave-half', 'leave-days', 'leave-maternity', 'leave-carry', 'leave-sick',
+          'att-absent', 'att-late', 'extras-cash', 'extras-other',
+          'pay-minimum', 'pay-paye', 'pay-pension', 'pay-third', 'pay-checks',
+          'files-layout', 'files-base', 'slips-lines', 'reports-need', 'settings-approve', 'other'
+        ])
+        && answer(map, 'home-order') && answer(map, 'home-dates')
+        && answer(map, 'workers-fields') && answer(map, 'workers-pay') && answer(map, 'workers-same')
+        && answer(map, 'exits-pay') && answer(map, 'exits-hold')
+        && answer(map, 'perf-who') && answer(map, 'perf-how')
+        && answer(map, 'comp-grades') && answer(map, 'comp-raises')
+        && answer(map, 'chart-lines')
+        && answer(map, 'letters-kinds') && answer(map, 'letters-casual')
+        && answer(map, 'appr-steps')
+        && answer(map, 'shifts-fill') && answer(map, 'shifts-cover') && answer(map, 'shifts-load') && answer(map, 'shifts-pay')
+        && answer(map, 'leave-casual') && answer(map, 'leave-half') && answer(map, 'leave-days')
+        && answer(map, 'leave-maternity') && answer(map, 'leave-carry') && answer(map, 'leave-sick')
+        && answer(map, 'att-absent') && answer(map, 'att-late')
+        && answer(map, 'extras-cash') && answer(map, 'extras-other')
+        && answer(map, 'pay-minimum') && answer(map, 'pay-paye') && answer(map, 'pay-pension')
+        && answer(map, 'pay-third') && answer(map, 'pay-checks')
+        && answer(map, 'files-layout') && answer(map, 'files-base')
+        && answer(map, 'slips-lines') && answer(map, 'reports-need') && answer(map, 'settings-approve')
+        && answer(map, 'other');
+    }
+    function moduleAnswers(module, map) {
+      return map is map && (
+        (module == 'home' && map.keys().hasOnly(['home-order', 'home-dates']) && answer(map, 'home-order') && answer(map, 'home-dates'))
+        || (module == 'employees' && map.keys().hasOnly(['workers-fields', 'workers-pay', 'workers-same']) && answer(map, 'workers-fields') && answer(map, 'workers-pay') && answer(map, 'workers-same'))
+        || (module == 'exits' && map.keys().hasOnly(['exits-pay', 'exits-hold']) && answer(map, 'exits-pay') && answer(map, 'exits-hold'))
+        || (module == 'performance' && map.keys().hasOnly(['perf-who', 'perf-how']) && answer(map, 'perf-who') && answer(map, 'perf-how'))
+        || (module == 'compensation' && map.keys().hasOnly(['comp-grades', 'comp-raises']) && answer(map, 'comp-grades') && answer(map, 'comp-raises'))
+        || (module == 'chart' && map.keys().hasOnly(['chart-lines']) && answer(map, 'chart-lines'))
+        || (module == 'letters' && map.keys().hasOnly(['letters-kinds', 'letters-casual']) && answer(map, 'letters-kinds') && answer(map, 'letters-casual'))
+        || (module == 'approvals' && map.keys().hasOnly(['appr-steps']) && answer(map, 'appr-steps'))
+        || (module == 'shifts' && map.keys().hasOnly(['shifts-fill', 'shifts-cover', 'shifts-load', 'shifts-pay']) && answer(map, 'shifts-fill') && answer(map, 'shifts-cover') && answer(map, 'shifts-load') && answer(map, 'shifts-pay'))
+        || (module == 'leave' && map.keys().hasOnly(['leave-casual', 'leave-half', 'leave-days', 'leave-maternity', 'leave-carry', 'leave-sick']) && answer(map, 'leave-casual') && answer(map, 'leave-half') && answer(map, 'leave-days') && answer(map, 'leave-maternity') && answer(map, 'leave-carry') && answer(map, 'leave-sick'))
+        || (module == 'inputs' && map.keys().hasOnly(['att-absent', 'att-late']) && answer(map, 'att-absent') && answer(map, 'att-late'))
+        || (module == 'extras' && map.keys().hasOnly(['extras-cash', 'extras-other']) && answer(map, 'extras-cash') && answer(map, 'extras-other'))
+        || (module == 'payroll' && map.keys().hasOnly(['pay-minimum', 'pay-paye', 'pay-pension', 'pay-third', 'pay-checks']) && answer(map, 'pay-minimum') && answer(map, 'pay-paye') && answer(map, 'pay-pension') && answer(map, 'pay-third') && answer(map, 'pay-checks'))
+        || (module == 'files' && map.keys().hasOnly(['files-layout', 'files-base']) && answer(map, 'files-layout') && answer(map, 'files-base'))
+        || (module == 'payslips' && map.keys().hasOnly(['slips-lines']) && answer(map, 'slips-lines'))
+        || (module == 'reports' && map.keys().hasOnly(['reports-need']) && answer(map, 'reports-need'))
+        || (module == 'settings' && map.keys().hasOnly(['settings-approve']) && answer(map, 'settings-approve'))
+      );
+    }
+    function validReviewer(id) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['email', 'name', 'role', 'status', 'employeeId', 'createdAt', 'updatedAt', 'createdBy'])
+        && data.email == id
+        && shortText(data.email, 120)
+        && shortText(data.name, 80)
+        && data.role in ['admin', 'reviewer']
+        && data.status in ['active', 'disabled']
+        && (data.employeeId == null || (data.employeeId is string && data.employeeId.matches('KM-[0-9]{5}')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && shortText(data.createdBy, 120);
+    }
+    function validFeedback() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['uid', 'email', 'appVersion', 'demoRole', 'answers', 'answered', 'submitted', 'submittedAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.email == email()
+        && shortText(data.appVersion, 40)
+        && shortText(data.demoRole, 80)
+        && allAnswers(data.answers)
+        && data.answered is int && data.answered >= 0 && data.answered <= 40
+        && data.submitted is bool
+        && (data.submittedAt == null || data.submittedAt is timestamp)
+        && data.updatedAt == request.time;
+    }
+    function validModule(id) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['uid', 'email', 'module', 'answers', 'answered', 'total', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.email == email()
+        && data.module is string
+        && id == data.uid + '_' + data.module
+        && moduleAnswers(data.module, data.answers)
+        && data.answered is int && data.answered >= 0
+        && data.total is int && data.total >= 0 && data.answered <= data.total
+        && data.updatedAt == request.time;
+    }
+    function validSession() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['uid', 'email', 'startedAt', 'lastSeenAt', 'lastRoute', 'demoRole'])
+        && data.uid == request.auth.uid
+        && data.email == email()
+        && data.startedAt is timestamp
+        && data.lastSeenAt == request.time
+        && shortText(data.lastRoute, 40)
+        && shortText(data.demoRole, 80);
+    }
+
+    match /reviewers/{reviewerEmail} {
+      allow get: if signedIn() && (email() == reviewerEmail || isAdmin());
+      allow list: if isAdmin();
+      allow create: if validReviewer(reviewerEmail) && (
+        (isAdmin() && request.resource.data.createdBy == email() && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time)
+        || (bootstrapAdmin() && reviewerEmail == email() && request.resource.data.role == 'admin' && request.resource.data.status == 'active' && request.resource.data.createdBy == email() && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time)
+      );
+      allow update: if isAdmin() && validReviewer(reviewerEmail)
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.updatedAt == request.time
+        && (reviewerEmail != email() || (request.resource.data.role == 'admin' && request.resource.data.status == 'active'));
+      allow delete: if isAdmin() && reviewerEmail != email();
+    }
+
+    match /feedback/{uid} {
+      allow get: if isActiveReviewer() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isActiveReviewer() && request.auth.uid == uid && validFeedback();
+      allow delete: if isAdmin();
+    }
+
+    match /moduleFeedback/{id} {
+      allow get: if isActiveReviewer() && (id.matches('^' + request.auth.uid + '_.*') || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isActiveReviewer() && validModule(id);
+      allow delete: if isAdmin();
+    }
+
+    match /pilotSessions/{uid} {
+      allow get: if isActiveReviewer() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isActiveReviewer() && request.auth.uid == uid && validSession() && request.resource.data.startedAt == request.time;
+      allow update: if isActiveReviewer() && request.auth.uid == uid && validSession() && request.resource.data.startedAt == resource.data.startedAt;
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
