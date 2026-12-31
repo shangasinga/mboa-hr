@@ -19,10 +19,7 @@ export default function SignInGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<firebase.SignInStatus | undefined>(undefined);
   const [reviewer, setReviewer] = useState<Reviewer | null | undefined>(undefined);
   const [accessProblem, setAccessProblem] = useState("");
-  useEffect(() => {
-    void firebase.finishGoogleRedirect().catch(() => {});
-    return firebase.watchSignIn(setStatus);
-  }, []);
+  useEffect(() => firebase.watchSignIn(setStatus), []);
   const who = status?.who;
   useEffect(() => {
     let stopped = false;

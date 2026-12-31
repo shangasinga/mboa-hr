@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { GoogleAuthProvider, browserSessionPersistence, connectAuthEmulator, getRedirectResult, initializeAuth, browserPopupRedirectResolver, onIdTokenChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithRedirect, signOut } from "firebase/auth";
+import { GoogleAuthProvider, browserSessionPersistence, connectAuthEmulator, initializeAuth, browserPopupRedirectResolver, onIdTokenChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut } from "firebase/auth";
 
 const env = import.meta.env;
 export const firebaseApp = initializeApp({ apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN, projectId: env.VITE_FIREBASE_PROJECT_ID, appId: env.VITE_FIREBASE_APP_ID });
@@ -44,11 +44,12 @@ export const watchSignIn = (tell: (status: SignInStatus) => void) => {
 };
 
 export const withPassword = (email: string, password: string) => signInWithEmailAndPassword(auth, email, password);
-export const finishGoogleRedirect = () => getRedirectResult(auth);
+/** A popup, because browsers that block third-party storage lose a redirect's result when the app and authDomain are on different sites.
+ * It loads https://apis.google.com, which the Content-Security-Policy in firebase.json must allow. */
 export async function withGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  await signInWithRedirect(auth, provider);
+  await signInWithPopup(auth, provider);
 }
 export const sendReset = (email: string) => sendPasswordResetEmail(auth, email);
 export const leave = () => signOut(auth);
