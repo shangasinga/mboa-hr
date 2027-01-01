@@ -50,6 +50,14 @@ export async function saveReviewer(reviewer: Reviewer, createdBy: string, existi
   else await setDoc(doc(db, "reviewers", id), { ...payload, createdBy: reviewerEmail(createdBy), createdAt: serverTimestamp() });
 }
 
+/** Adds a reviewer, replacing any record already there. Records typed into the Firebase console often lack fields the rules need, so they can't be updated in place. */
+export async function addReviewer(reviewer: Reviewer, createdBy: string) {
+  if (!validReviewer(reviewer)) throw new Error("Check the reviewer email, role and fake employee ID.");
+  const ref = doc(db, "reviewers", reviewerEmail(reviewer.email));
+  if ((await getDoc(ref)).exists()) await deleteDoc(ref);
+  await saveReviewer(reviewer, createdBy);
+}
+
 export async function removeReviewer(email: string) {
   await deleteDoc(doc(db, "reviewers", reviewerEmail(email)));
 }

@@ -25,7 +25,8 @@ export default function SignInGate({ children }: { children: ReactNode }) {
     let stopped = false;
     setReviewer(undefined);
     setAccessProblem("");
-    if (!who?.email) { setReviewer(null); return; }
+    // Stays undefined while signed out, so the next person sees "Checking" and not a flash of "No access yet".
+    if (!who?.email) { if (who) setReviewer(null); return; }
     void (async () => {
       try {
         let next = await loadReviewer(who.email);
