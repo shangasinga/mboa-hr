@@ -4,6 +4,10 @@ service cloud.firestore {
     function signedIn() {
       return request.auth != null && request.auth.token.email is string;
     }
+    // Without this, someone could register an organiser's address with a password and take over their access.
+    function verified() {
+      return request.auth.token.email_verified == true;
+    }
     function email() {
       return request.auth.token.email.lower();
     }
@@ -14,10 +18,11 @@ service cloud.firestore {
       return signedIn() && exists(reviewerDoc()) && get(reviewerDoc()).data.status == 'active';
     }
     function isAdmin() {
-      return isActiveReviewer() && get(reviewerDoc()).data.role == 'admin';
+      return isActiveReviewer() && verified() && get(reviewerDoc()).data.role == 'admin';
     }
     function bootstrapAdmin() {
       return signedIn()
+        && verified()
         && email() == 'shanga.singa@gmail.com'
         && !exists(reviewerDoc());
     }
@@ -39,24 +44,8 @@ service cloud.firestore {
           'pay-minimum', 'pay-paye', 'pay-pension', 'pay-third', 'pay-checks',
           'files-layout', 'files-base', 'slips-lines', 'reports-need', 'settings-approve', 'other'
         ])
-        && answer(map, 'home-order') && answer(map, 'home-dates')
-        && answer(map, 'workers-fields') && answer(map, 'workers-pay') && answer(map, 'workers-same')
-        && answer(map, 'exits-pay') && answer(map, 'exits-hold')
-        && answer(map, 'perf-who') && answer(map, 'perf-how')
-        && answer(map, 'comp-grades') && answer(map, 'comp-raises')
-        && answer(map, 'chart-lines')
-        && answer(map, 'letters-kinds') && answer(map, 'letters-casual')
-        && answer(map, 'appr-steps')
-        && answer(map, 'shifts-fill') && answer(map, 'shifts-cover') && answer(map, 'shifts-load') && answer(map, 'shifts-pay')
-        && answer(map, 'leave-casual') && answer(map, 'leave-half') && answer(map, 'leave-days')
-        && answer(map, 'leave-maternity') && answer(map, 'leave-carry') && answer(map, 'leave-sick')
-        && answer(map, 'att-absent') && answer(map, 'att-late')
-        && answer(map, 'extras-cash') && answer(map, 'extras-other')
-        && answer(map, 'pay-minimum') && answer(map, 'pay-paye') && answer(map, 'pay-pension')
-        && answer(map, 'pay-third') && answer(map, 'pay-checks')
-        && answer(map, 'files-layout') && answer(map, 'files-base')
-        && answer(map, 'slips-lines') && answer(map, 'reports-need') && answer(map, 'settings-approve')
-        && answer(map, 'other');
+        // One combined check: testing all 40 answers one by one passes Firestore's limit of 1,000 expressions per request, which rejects every save.
+        && map.values().join('').size() <= 160000;
     }
     function moduleAnswers(module, map) {
       return map is map && (
