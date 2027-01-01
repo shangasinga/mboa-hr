@@ -41,14 +41,17 @@ export function PilotAdmin() {
     const nextEmail = reviewerEmail(email);
     const startAs = employeeId.trim() ? employeeId.trim().toUpperCase() : null;
     if (!validReviewerEmail(nextEmail) || !validEmployeeId(startAs)) return setProblem("Enter a work email, and use a fake employee ID such as KM-00006 if you set one.");
+    if (nextEmail === reviewerEmail(session.email ?? "")) return setProblem("You are already the organiser, so you don't need to add yourself. Enter the reviewer's email.");
     try {
       const cloud = await import("../pilot/cloud");
-      await cloud.saveReviewer({ email: nextEmail, name: name.trim(), role, status: "active", employeeId: startAs }, session.email ?? "");
+      await cloud.addReviewer({ email: nextEmail, name: name.trim(), role, status: "active", employeeId: startAs }, session.email ?? "");
       setEmail(""); setName(""); setEmployeeId(""); setRole("reviewer"); setProblem("");
       await refresh();
       toast(`${nextEmail} can review the fake-data pilot.`);
-    } catch {
-      setProblem("The reviewer was not saved. Only the organiser can add people.");
+    } catch (error) {
+      setProblem((error as { code?: string }).code === "permission-denied"
+        ? `The database refused this change for ${session.email}. Sign out, then sign in with Google using the organiser's account and try again.`
+        : "The reviewer was not saved. Check your connection and try again.");
     }
   };
 
