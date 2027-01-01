@@ -27,3 +27,7 @@ describe("pilot reviewer and feedback checks", () => {
     expect(validReviewer({ email: "hr@example.com", name: "Ada", role: "reviewer", status: "active", employeeId: "real-person" })).toBe(false);
   });
 });
+
+it("ignores stored answers that are not text, so one bad record cannot break the organiser's list", () => {
+  expect(cleanAnswers({ "home-order": "Yes", other: 5 } as unknown as Record<string, string>)).toEqual({ "home-order": "Yes" });
+});

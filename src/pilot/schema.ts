@@ -46,7 +46,9 @@ export function clipAnswer(text: string) {
 export function cleanAnswers(input: Record<string, string>, allowed = QUESTION_IDS) {
   const next: Record<string, string> = {};
   for (const id of allowed) {
-    const text = clipAnswer(input[id] ?? "");
+    // The database rules cap the size of stored answers but do not check each one is text.
+    const value: unknown = input[id];
+    const text = typeof value === "string" ? clipAnswer(value) : "";
     if (text) next[id] = text;
   }
   return next;

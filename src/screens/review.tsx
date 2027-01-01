@@ -12,7 +12,7 @@ const KEY = "factory-payroll-review-v1";
 type Answers = Record<string, string>;
 const load = (): Answers => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 
-const Context = createContext<{ answers: Answers; set: (id: string, text: string) => void; cloud: boolean; saveState: string; submit: () => Promise<void> }>({ answers: {}, set: () => {}, cloud: false, saveState: "", submit: async () => {} });
+const Context = createContext<{ answers: Answers; set: (id: string, text: string) => void; cloud: boolean; saveState: string; submit: () => Promise<boolean> }>({ answers: {}, set: () => {}, cloud: false, saveState: "", submit: async () => false });
 
 export function ReviewProvider({ children }: { children: ReactNode }) {
   const session = useSession();
@@ -35,24 +35,35 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
     return () => { stopped = true; };
   }, [cloud, session.uid]);
 
-  const persist = (next: Answers, send: boolean) => {
+  /** Resolves to true only when the pilot database accepted the answers. */
+  const save = async (next: Answers, send: boolean) => {
+    try {
+      const { saveFeedback } = await import("../pilot/cloud");
+      await saveFeedback(session.uid!, session.email!, next, state.user.role, submitted.current || send);
+      if (send) submitted.current = true;
+      setSaveState(submitted.current ? "Sent to the pilot organiser." : "Saved.");
+      return true;
+    } catch {
+      setSaveState("Could not save. Check your connection and try again.");
+      return false;
+    }
+  };
+  const persist = async (next: Answers, send: boolean) => {
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* Answers stay on screen until the page closes. */ }
-    if (!cloud || !session.uid || !session.email) return;
+    if (!cloud) return false;
     window.clearTimeout(timer.current);
     setSaveState("Saving…");
-    timer.current = window.setTimeout(() => {
-      void import("../pilot/cloud").then(({ saveFeedback }) => saveFeedback(session.uid!, session.email!, next, state.user.role, submitted.current || send))
-        .then(() => { if (send) submitted.current = true; setSaveState(send || submitted.current ? "Sent to the pilot organiser." : "Saved."); })
-        .catch(() => setSaveState("Could not save. Check your connection and try again."));
-    }, send ? 0 : 700);
+    if (send) return save(next, true);
+    timer.current = window.setTimeout(() => { void save(next, false); }, 700);
+    return false;
   };
 
   const set = (id: string, text: string) => setAnswers((old) => {
     const next = { ...old, [id]: clipAnswer(text) };
-    persist(next, false);
+    void persist(next, false);
     return next;
   });
-  const submit = async () => persist(answers, true);
+  const submit = () => persist(answers, true);
   return <Context.Provider value={{ answers, set, cloud, saveState, submit }}>{children}</Context.Provider>;
 }
 
@@ -92,7 +103,10 @@ export function ReviewScreen() {
   };
   const copy = async () => toast(await copyText(text(), "Answers copied. Paste them into WhatsApp or an email."));
   const download = async () => toast(await saveFile("factory-hris-pilot-feedback.txt", text(), { mime: "text/plain" }));
-  const send = async () => { await submit(); toast(cloud ? "Feedback sent to the pilot organiser." : "Answers stay in this browser. Copy or download them to send them back."); };
+  const send = async () => {
+    const sent = await submit();
+    toast(!cloud ? "Answers stay in this browser. Copy or download them to send them back." : sent ? "Feedback sent to the pilot organiser." : "Feedback was not sent. Try again, or copy your answers and send them to the organiser.");
+  };
   return (
     <Page title="Specialist review" intro={`${done} of ${ALL_QUESTIONS.length} questions answered. ${cloud ? "Answers are saved for the pilot organiser." : "Answers are saved only in this browser, so copy or download them and send them back."}${saveState ? ` ${saveState}` : ""}`} actions={<><button className="quiet" onClick={copy}>Copy answers</button><button className="quiet" onClick={download}>Download feedback</button><button onClick={() => { void send(); }}>Send feedback</button></>}>
       {Object.entries(QUESTIONS).map(([route, s]) => (
